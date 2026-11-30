@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 2rem;
+        background-color: #222222;
+        color: #ffffff;
+    }
+
+    .segments-container {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .segments {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+    }
+
+    .segment {
+        background-color: #333;
+        overflow: hidden;
+        height: 1.5rem;
+    }
+
+    .segment-fill {
+        background-color: oklch(50.2% 0.183 293.541);
+        height: 100%;
+        width: 0%;
+        transition: width 1s linear;
+    }
+</style>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+<script>
+    async function update(globalState) {
+        const res = await fetch(globalState.isWest ? '/west' : '/east');
+        const data = await res.json();
+        globalState.response = data
+    }
+
+    document.addEventListener('alpine:init', () => {
+        let data = Alpine.reactive({
+            isWest: false, response: {
+                vehicles: [],
+                segments: []
+            }
+        })
+        // setInterval(() => {
+        //     update(data)
+        // }, 4000)
+        update(data)
+        Alpine.store('data', data)
+        Alpine.store('functions', {
+            percentToTime(vehicle) {
+                return 'N/A min'
+                const minutesLeft = Math.max(0, Math.round((1 - vehicle.routePercent) * 100))
+                return minutesLeft + ' min'
+            },
+            update() {
+                update(data)
+            }
+        })
+    })
+</script>
+
+<body id="app" x-data="{ isSpeedMode: true }">
+    <button @click="isSpeedMode = !isSpeedMode" style="margin-bottom: 1rem;"
+        x-text="`Switch to ${ isSpeedMode ? 'Speed' : 'Distance' } View`"></button>
+    <button @click="$store.data.isWest = !$store.data.isWest; $store.functions.update()" style="margin-bottom: 1rem;"
+        x-text="`Switch to ${ $store.data.isWest ? 'East' : 'West' } Direction`"></button>
+    <div>
+        <template x-for="vehicle in $store.data.response.vehicles">
+            <div>
+                <h2 x-text="`Vehicle ${vehicle.key} - ${$store.functions.percentToTime(vehicle)}`"></h2>
+                <template x-for="segment in vehicle.segments">
+                    <div x-data="{ currentSegment: $store.data.response.segments.find(s => s.id === segment.id)} " x-text="`Segment ${currentSegment.name}: ${Math.round(segment.percent * 100)}% complete`">
+                </template>
+            </div>
+        </template>
+    </div>
+    <div class="segments-container">
+        <template x-for="vehicle in $store.data.response.vehicles">
+            <div>
+                <h1>Arriving in <span x-text="'N/A'"></span></h1>
+                <div class="segments">
+                    <template x-for="segment in vehicle.segments">
+                        <div class="segment"
+                            x-data="{ currentSegment: $store.data.response.segments.find(s => s.id === segment.id)} "
+                            :style="{width: (isSpeedMode ? (0.1 / Math.max(0.001, currentSegment?.speed) || 0.1) : currentSegment?.distance * 1000) + 'rem', opacity: isSpeedMode ? ((1 + currentSegment?.speedSamples) / 3) * 100 + '%' : 1 }">
+                            <div class="segment-fill" :style="{width: segment.percent * 100 + '%'}"></div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </template>
+    </div>
+</body>
+
+</html>
