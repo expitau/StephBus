@@ -21,6 +21,9 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
     devDependencies:
+      '@types/google-apps-script':
+        specifier: ^2.0.18
+        version: 2.0.18
       nodemon:
         specifier: ^3.1.11
         version: 3.1.11
@@ -52,6 +55,9 @@ packages:
 
   '@tsconfig/node16@1.0.4':
     resolution: {integrity: sha512-vxhUy4J8lyeyinH7Azl1pdd43GJhZH/tP2weN8TntQblOY+A0XbT8DJk1/oCPuOOyg/Ja757rG0CgHcWC8OfMA==}
+
+  '@types/google-apps-script@2.0.18':
+    resolution: {integrity: sha512-6AeHF9z5waNshMMgb+crW+EIRuwEOdSzwZOcjOkqbddH4t1sXRgeoCJcrgdsT564gekrsXDTDIevzDdvkTpi5w==}
 
   '@types/node@24.10.1':
     resolution: {integrity: sha512-GNWcUTRBgIRJD5zj+Tq0fKOJ5XZajIiBroOF0yvj2bSU1WvNdYS/dn9UxwsujGW4JX06dnHyjV2y9rRaybH0iQ==}
@@ -386,6 +392,8 @@ snapshots:
   '@tsconfig/node14@1.0.3': {}
 
   '@tsconfig/node16@1.0.4': {}
+
+  '@types/google-apps-script@2.0.18': {}
 
   '@types/node@24.10.1':
     dependencies:

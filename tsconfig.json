@@ -6,7 +6,9 @@
     // "outDir": "./build",
     "allowSyntheticDefaultImports": true,
     "sourceMap": true,
+    "lib": ["ES2022"],
     "esModuleInterop": true,
+    "types": ["node", "google-apps-script"]
     // "strict": true
   },
 }
