@@ -1,60 +1,3 @@
-// Polyfill to make this work in apps script too
-if (typeof UrlFetchApp !== "undefined") {
-    (globalThis as any).fetch = async (url: string, init: any = {}) => {
-        const res = UrlFetchApp.fetch(url, {
-            method: (init.method ?? "GET").toLowerCase(),
-            headers: init.headers,
-            payload: init.body,
-            muteHttpExceptions: true,
-        });
-        const status = res.getResponseCode();
-        const all = res.getAllHeaders() as Record<string, string | string[]>;
-        const key = Object.keys(all).find(k => k.toLowerCase() === "set-cookie");
-        const cookies = key ? [all[key]].flat() : [];
-        return {
-            ok: status >= 200 && status < 300,
-            status,
-            headers: { getSetCookie: () => cookies },
-            text: async () => res.getContentText(),
-            json: async () => JSON.parse(res.getContentText()),
-        };
-    };
-
-    (globalThis as any).Buffer = {
-        from: (s: string) => ({
-            toString: () => Utilities.newBlob(Utilities.base64Decode(s)).getDataAsString("UTF-8"),
-        }),
-    };
-}
-
-function onOpen() {
-  let ui = SpreadsheetApp.getUi();
-  ui.createMenu('Fetching Data')
-    .addItem('Fetch Data', 'append_row')
-    .addToUi();
-}
-
-function onCron() {
-    let now = new Date();
-
-    // If between 4pm and 6pm, every minute
-    let hour = now.getHours();
-    if (hour >= 16 && hour < 18) {
-        append_row();
-    }
-}
-
-async function append_row() {
-  let sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Data");
-  if (!sheet) throw new Error("Sheet not found");
-  
-  let data = await get_vehicles()
-  console.log(data)
-  for (const row of data) {
-    sheet.appendRow([new Date(), ...row])
-  }
-}
-
 async function get_session(): Promise<{ cookie: string, token: string }> {
     const response = await fetch("https://myride.burlingtontransit.ca/RouteMap", { method: "GET" });
     if (!response.ok)
@@ -71,37 +14,30 @@ async function get_session(): Promise<{ cookie: string, token: string }> {
     const match = page_text.match(/RouteMap\.init\(\s*routeMapOptions\s*,\s*[\w$]+\s*,\s*"([^"]+)"/);
     if (!match)
         throw new Error("Failed to find token in page");
-    const token = Buffer.from(match[1], "base64").toString("utf8");
+    const token = atob(match[1]);
 
     return { cookie, token };
 }
 
 async function get_routes(cookie: string, token: string) {
     const response = await fetch("https://myride.burlingtontransit.ca/RouteMap/GetPatternPaths/", {
-        "credentials": "include",
         "headers": {
             "Cookie": cookie,
             "RequestVerificationToken": token,
             "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
             "X-Requested-With": "XMLHttpRequest",
+            "Referer": "https://myride.burlingtontransit.ca/RouteMap",
         },
-        "referrer": "https://myride.burlingtontransit.ca/RouteMap",
         "body": "routeKeys%5B%5D=45aca8a6-1b2c-4329-8faa-04c3f796ae86",
         "method": "POST",
-        "mode": "cors"
     });
 
     return await response.json()
 }
 
-// const { cookie, token } = {
-//     cookie: '.MyRide.RequestVerificationToken=A7k-BxTFAPV_KCVujNipVgVPjh614j0Kwifusow0TriYJzZDtJnElD81agUS43wh40MW0qy7TEYdu2UWpnNT5Mjujxw9n24Z5xJlzKruxfY1; cookiesession1=678A3E0ECA40DFB47077C144FC714C0F',
-//     token: 'GczOd1y7czDWk8iQw_rCCcwTSp8PMd_40LTkq4pNjfQBUYrLpl1SyLcrqclRRE5v4nSKB6cCejWiDWdhkYCtW3Y0jJDGIOypp166FjY6c2E1:QOlFFx_lTA00FMY39Doy5qedc5lXDrlAm89VgYkHIEEO3o-YYSFlF62nHA-vbozuSaJA0TlsCHy3FbClCTtq8AodMEGFWbES9BLG51RVYz81'
-// };
-
 async function get_vehicles(): Promise<Array<[string, number]>> {
     const { cookie, token } = await get_session();
-    console.log({cookie, token})
+    console.log({ cookie, token })
     const data: any = await get_routes(cookie, token);
 
     let points: Array<[number, number]> = data[0].patternPaths[0].patternPoints.map((point: any) => [point.latitude, point.longitude])
@@ -122,7 +58,6 @@ async function get_vehicles(): Promise<Array<[string, number]>> {
         const mid: [number, number] = [(p[0] + next[0]) / 2, (p[1] + next[1]) / 2];
         return [p, mid];
     });
-    console.log(JSON.stringify(points))
 
     const closestPoints: Array<[string, number]> = vehicles.map(([vKey, vLat, vLng]: [string, number, number]) => {
         return [vKey, points.reduce(([minDist, minIndex]: [number, number], [pLat, pLng]: [number, number], i: number) => {
@@ -158,8 +93,52 @@ async function get_vehicles(): Promise<Array<[string, number]>> {
 
     return completionPercentages;
 }
-get_vehicles().then(data => {
-    for (const row of data) {
-        console.log(`Vehicle ${row[0]} completion: ${row[1] * 100}%`);
+
+async function append_row(db: any, row: [string, number]) {
+    await db.prepare("INSERT INTO vehicles (ts, vehicle_key, completion) VALUES (?, ?, ?)")
+        .bind(new Date().toISOString(), row[0], row[1])
+        .run();
+}
+
+async function get_vehicle_history(db: any, limit?: number): Promise<Array<[string, string, number]>> {
+    if (limit === undefined) limit = 100;
+    const rows = await db.prepare("SELECT ts, vehicle_key, completion FROM vehicles ORDER BY ts DESC LIMIT ?").bind(limit).all();
+    return rows.results.map((row: any) => [row.ts, row.vehicle_key, row.completion]);
+}
+
+export default {
+    async scheduled(controller: any, env: any, ctx: any) {
+        for (const row of await get_vehicles()) {
+            await append_row(env.DB, row);
+        }
+    },
+    async fetch(request: Request, env: any) {
+        const url = new URL(request.url);
+        const cors = {
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type, Authorization",
+            "Access-Control-Max-Age": "86400",
+            "Vary": "Origin",
+        }
+        if (url.pathname === "/vehicles") {
+            const data = await get_vehicles();
+            return new Response(JSON.stringify(data), {
+                headers: { ...cors, "Content-Type": "application/json" },
+            });
+        }
+        if (url.pathname === "/vehicles_history") {
+            const data = await get_vehicle_history(env.DB, Number(url.searchParams.get("limit")) || 100);
+            if (url.searchParams.has("csv")) {
+                const csv = data.map(row => row.join(",")).join("\n");
+                return new Response(csv, {
+                    headers: { ...cors, "Content-Type": "text/plain" },
+                });
+            }
+            return new Response(JSON.stringify(data), {
+                headers: { ...cors, "Content-Type": "application/json" },
+            });
+        }
+        return new Response("Not Found", { status: 404 });
     }
-})
+}

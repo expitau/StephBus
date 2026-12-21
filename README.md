@@ -1,0 +1,1 @@
+Code is deployed on a cloudflare worker, visit the [dashboard](https://dash.cloudflare.com/e18bdfdc2bdb43d186c750e05f18eb8e/workers-and-pages) or [endpoint](https://stephbus-38355c866.expitau.workers.dev/vehicles)

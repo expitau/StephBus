@@ -13,6 +13,7 @@
   "license": "ISC",
   "packageManager": "pnpm@10.22.0",
   "dependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@types/node": "^24.10.1",
     "koa": "^3.1.1",
     "ts-node": "^10.9.2",
