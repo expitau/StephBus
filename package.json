@@ -4,23 +4,25 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "start": "ts-node src/main.ts",
-    "dev": "nodemon --watch src --ext ts --exec \"pnpm start\"",
-    "build": "tsc --removeComments"
+    "serve": "tsx src/cloudflare/main.ts",
+    "dev": "nodemon --watch src/cloudflare --ext ts --exec \"pnpm serve\"",
+    "build": "tsc --removeComments && tsx src/compile.ts",
+    "analyse": "tsx src/analysis/calculate_expected.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "packageManager": "pnpm@10.22.0",
+  "type": "module",
   "dependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
-    "@types/node": "^24.10.1",
     "koa": "^3.1.1",
-    "ts-node": "^10.9.2",
     "typescript": "^5.9.3"
   },
   "devDependencies": {
     "@types/google-apps-script": "^2.0.18",
-    "nodemon": "^3.1.11"
+    "@types/node": "^24.10.1",
+    "nodemon": "^3.1.11",
+    "tsx": "^4.23.16"
   }
 }
