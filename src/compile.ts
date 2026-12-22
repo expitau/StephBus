@@ -28,7 +28,7 @@ const config = await readFile("src/private/config.json", "utf8");
 
 const inlined = site.replaceAll("<!-- ENCRYPTED_CONFIG -->", await encryptContent(config, password));
 
-await writeFile("public/index.html", inlined);
+await writeFile("docs/index.html", inlined);
 
 // First remove everything in private enc
 await rm("src/private_enc", { recursive: true });
