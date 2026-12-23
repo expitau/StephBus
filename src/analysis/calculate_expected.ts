@@ -35,6 +35,13 @@ for (const [id, trip] of in_progress) {
 
 // Keep only completed trips
 let trips = all_trips.filter(trip => trip[trip.length - 1][1] > 0.95 && trip[0][1] < 0.05)
+// Keep only trips that contain a value between 0.7 and 0.75 at a time greater than 5:00 and less than 5:30
+trips = trips.filter(trip =>
+    trip.some(([timestamp, value]) => {
+        let time = timestamp % 86_400_000
+        return value >= 0.7 && value <= 0.75 && time > 22 * 3_600_000 && time < 22.5 * 3_600_000
+    })
+)
 // Reindex to first timestamp
 trips = trips.map(trip => {
     const first_idx = trip.findIndex(([timestamp, value]) => value > 0.01)
@@ -47,10 +54,10 @@ const low_trip = []
 const average_trip = []
 const high_trip = []
 
-for (let i = 0; i < 0.95; i += 0.01) {
-    const times = trips.map(trip => trip.find(([timestamp, value]) => value >= i)?.[0] ?? 0).sort((a, b) => a - b)
-    low_trip.push(times[Math.floor(times.length * 0.25)])
-    high_trip.push(times[Math.floor(times.length * 0.75)])
+for (let i = 0; i < 95; i += 1) {
+    const times = trips.map(trip => trip.find(([timestamp, value]) => value >= i / 100)?.[0] ?? 0).sort((a, b) => a - b)
+    low_trip.push(times[Math.floor(times.length * 0.1)])
+    high_trip.push(times[Math.floor(times.length * 0.9)])
     average_trip.push(times[Math.floor(times.length * 0.5)])
 }
 

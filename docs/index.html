@@ -179,6 +179,8 @@
         return forecast_path;
     }
 
+    let markers = [];
+
     async function update() {
         console.log("Updating... " + new Date().toISOString())
         if (!config) return;
@@ -199,19 +201,37 @@
             });
         }
 
-        for (const vehicle of state.vehicles) {
+        for (const marker of markers) marker.remove();
+        markers = state.vehicles.map(([key, lat, lng]) =>
             new maplibregl.Marker({
                 element: document.getElementById('bus-icon')
                     .content.firstElementChild.cloneNode(true)
-            }).setLngLat([vehicle[2], vehicle[1]]).addTo(map);
-        }
+            }).setLngLat([lng, lat]).addTo(map)
+        );
 
         // The time, rounded to the nearest 15 minutes
         const graph_start = Math.floor(state.graph.actual[0][0] / (15 * 60_000)) * 15 * 60_000;
         console.log(graph_start)
         const forecast = get_forecast(state.graph.actual[state.graph.actual.length - 1], state.graph.expected);
-        const forecast_low = get_forecast(state.graph.actual[state.graph.actual.length - 1], state.graph.expected_low);
-        const forecast_high = get_forecast(state.graph.actual[state.graph.actual.length - 1], state.graph.expected_high);
+        // The curves share one completion grid, so the same index is the same percentage in each
+        // Both lines start at the bus, then each point builds on the last point and the last deviation
+        // forecast[j] (j >= 1) is expected[first_i + j - 1] moved to the bus, as built in get_forecast
+        let first_i = state.graph.expected.findIndex(p => p[1] > forecast[0][1]);
+        let forecast_low = [[...forecast[0]]];
+        let forecast_high = [[...forecast[0]]];
+        for (let j = 1; j < forecast.length; j++) {
+            let i = first_i + j - 1;
+            let last_i = Math.max(first_i, i - 1);
+            let dt = forecast[j][0] - forecast[j - 1][0];
+            let low_deviation = Math.max(0, (state.graph.expected[i][0] - state.graph.expected_low[i][0])
+                - (state.graph.expected[last_i][0] - state.graph.expected_low[last_i][0]));
+            // expected_high is later than expected, so its deviation runs negative: clamp the other way
+            let high_deviation = Math.min(0, (state.graph.expected[i][0] - state.graph.expected_high[i][0])
+                - (state.graph.expected[last_i][0] - state.graph.expected_high[last_i][0]));
+            forecast_low.push([forecast_low[j - 1][0] + dt - low_deviation, forecast[j][1]]);
+            forecast_high.push([forecast_high[j - 1][0] + dt - high_deviation, forecast[j][1]]);
+        }
+        console.log(forecast, forecast_low, forecast_high)
         const forecast_region = [...forecast_low, ...forecast_high.toReversed()]
 
         document.getElementById('expected_path').setAttribute('d', to_svg_path(state.graph.expected, graph_start));
