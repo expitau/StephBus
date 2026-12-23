@@ -241,7 +241,8 @@
         // document.getElementById('forecast_low').setAttribute('d', to_svg_path(forecast_low, graph_start));
         // document.getElementById('forecast_high').setAttribute('d', to_svg_path(forecast_high, graph_start));
 
-        const arriving = forecast.find(p => p[1] >= 0.76)[0];
+        // If the bus has already passed the stop, use when it actually got there, not the forecast
+        const arriving = (state.graph.actual.find(p => p[1] >= 0.76) ?? forecast.find(p => p[1] >= 0.76))[0];
         document.getElementById('arrival_time').textContent = new Date(arriving).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/[\sA-Z]+/g, '');
         const now = Date.now();
         const minutes_until_arrival = Math.round((arriving - now) / 60_000);
