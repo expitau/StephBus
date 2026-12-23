@@ -56,8 +56,8 @@ const high_trip = []
 
 for (let i = 0; i < 95; i += 1) {
     const times = trips.map(trip => trip.find(([timestamp, value]) => value >= i / 100)?.[0] ?? 0).sort((a, b) => a - b)
-    low_trip.push(times[Math.floor(times.length * 0.1)])
-    high_trip.push(times[Math.floor(times.length * 0.9)])
+    low_trip.push(times[Math.floor(times.length * 0.25)])
+    high_trip.push(times[Math.floor(times.length * 0.75)])
     average_trip.push(times[Math.floor(times.length * 0.5)])
 }
 
