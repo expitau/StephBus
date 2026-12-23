@@ -1,4 +1,3 @@
-const DIRECTION_KEY = "c7ca7d0d-c574-47c6-ab4a-f2acd999b4ce"
 const URI = "https://myride.burlingtontransit.ca/RouteMap"
 
 
@@ -32,7 +31,7 @@ async function get_routes(cookie: string, token: string) {
             "X-Requested-With": "XMLHttpRequest",
             "Referer": URI,
         },
-        "body": "routeKeys%5B%5D=45aca8a6-1b2c-4329-8faa-04c3f796ae86",
+        "body": "routeKeys%5B%5D=c60f0980-c818-4971-bc22-3c0fbea89db2",
         "method": "POST",
     });
 
@@ -95,7 +94,9 @@ async function get_vehicles(session?: { cookie: string, token: string }): Promis
     const data: any = await get_routes(cookie, token);
 
     let points: Array<[number, number]> = data[0].patternPaths[0].patternPoints.map((point: any) => [point.latitude, point.longitude])
-    const vehicles: Array<[string, number, number]> = data[0].vehiclesByDirections.filter((v: any) => v.directionKey === DIRECTION_KEY)[0].vehicles.map((v: any) => [v.key, v.location.latitude, v.location.longitude]);
+    const direction_key = data[0].patternPaths.find((p: any) => p.patternPoints[0].stop.name.includes("APPLEBY")).directionKey
+
+    const vehicles: Array<[string, number, number]> = data[0].vehiclesByDirections.filter((v: any) => v.directionKey === direction_key)[0].vehicles.map((v: any) => [v.key, v.location.latitude, v.location.longitude]);
     console.log(vehicles)
 
     return vehicles_to_completion(vehicles, points)
@@ -109,12 +110,14 @@ async function get_state(db: any, session?: { cookie: string, token: string }) {
 
     let points: Array<[number, number]> = data[0].patternPaths[0].patternPoints.map((point: any) => [point.latitude, point.longitude])
     console.log(data[0].patternPaths)
-    const vehicles: Array<[string, number, number]> = data[0].vehiclesByDirections.filter((v: any) => v.directionKey === DIRECTION_KEY)[0].vehicles.map((v: any) => [v.key, v.location.latitude, v.location.longitude]);
+    const direction_key = data[0].patternPaths.find((p: any) => p.patternPoints[0].stop.name.includes("APPLEBY")).directionKey
+
+    const vehicles: Array<[string, number, number]> = data[0].vehiclesByDirections.filter((v: any) => v.directionKey === direction_key)[0].vehicles.map((v: any) => [v.key, v.location.latitude, v.location.longitude]);
     const completions = vehicles_to_completion(vehicles, points)
-    const current_vehicle = completions.sort((a, b) => a[1] - b[1]).find(v => v[1] < 0.75)
+    const current_vehicle = completions.sort((a, b) => a[1] - b[1]).find(v => v[1] < 0.90)
     let actual = []
     if (current_vehicle) {
-        const rows = await db.prepare("SELECT ts, completion FROM vehicles WHERE vehicle_key = ? AND ts <= ? ORDER BY ts ASC").bind(current_vehicle[0], new Date(Date.now() - 3600000).toISOString()).all();
+        const rows = await db.prepare("SELECT ts, completion FROM vehicles WHERE vehicle_key = ? AND ts >= ? ORDER BY ts ASC").bind(current_vehicle[0], new Date(Date.now() - 3600000).toISOString()).all();
         for (const row of rows.results.map((row: any) => [Date.parse(row.ts), row.completion])) {
             if (row[1] < 0.02) {
                 actual = []

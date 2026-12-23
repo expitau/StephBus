@@ -162,8 +162,8 @@
             .content.firstElementChild.cloneNode(true)
     }).setLngLat([-79.796, 43.3605]).addTo(map);
 
-    function to_svg_path(points) {
-        return "M" + points.map(p => ((p[0] % 86_400_000 - (21 * 60 + 30) * 60_000) / 36_000) + " " + (100 - 100 * p[1])).join(" L");
+    function to_svg_path(points, graph_start=(21 * 60 + 30) * 60_000) {
+        return "M" + points.map(p => ((p[0] - graph_start) % 86_400_000 / 36_000) + " " + (100 - 100 * p[1])).join(" L");
     }
 
     function get_forecast(last_actual, expected) {
@@ -180,6 +180,7 @@
     }
 
     async function update() {
+        console.log("Updating... " + new Date().toISOString())
         if (!config) return;
 
         let response = await fetch(config.endpoint)
@@ -205,19 +206,22 @@
             }).setLngLat([vehicle[2], vehicle[1]]).addTo(map);
         }
 
+        // The time, rounded to the nearest 15 minutes
+        const graph_start = Math.floor(state.graph.actual[0][0] / (15 * 60_000)) * 15 * 60_000;
+        console.log(graph_start)
         const forecast = get_forecast(state.graph.actual[state.graph.actual.length - 1], state.graph.expected);
         const forecast_low = get_forecast(state.graph.actual[state.graph.actual.length - 1], state.graph.expected_low);
         const forecast_high = get_forecast(state.graph.actual[state.graph.actual.length - 1], state.graph.expected_high);
         const forecast_region = [...forecast_low, ...forecast_high.toReversed()]
 
-        document.getElementById('expected_path').setAttribute('d', to_svg_path(state.graph.expected));
-        document.getElementById('actual_path').setAttribute('d', to_svg_path(state.graph.actual));
-        document.getElementById('forecast_path').setAttribute('d', to_svg_path(forecast));
-        document.getElementById('forecast_region').setAttribute('d', to_svg_path(forecast_region) + " Z");
-        // document.getElementById('forecast_low').setAttribute('d', to_svg_path(forecast_low));
-        // document.getElementById('forecast_high').setAttribute('d', to_svg_path(forecast_high));
+        document.getElementById('expected_path').setAttribute('d', to_svg_path(state.graph.expected, graph_start));
+        document.getElementById('actual_path').setAttribute('d', to_svg_path(state.graph.actual.filter(p => p[0] > graph_start && p[0] < graph_start + 60 * 60_000), graph_start));
+        document.getElementById('forecast_path').setAttribute('d', to_svg_path(forecast, graph_start));
+        document.getElementById('forecast_region').setAttribute('d', to_svg_path(forecast_region, graph_start) + " Z");
+        // document.getElementById('forecast_low').setAttribute('d', to_svg_path(forecast_low, graph_start));
+        // document.getElementById('forecast_high').setAttribute('d', to_svg_path(forecast_high, graph_start));
 
-        const arriving = forecast.find(p => p[1] >= 0.75)[0];
+        const arriving = forecast.find(p => p[1] >= 0.76)[0];
         document.getElementById('arrival_time').textContent = new Date(arriving).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/[\sA-Z]+/g, '');
         const now = Date.now();
         const minutes_until_arrival = Math.round((arriving - now) / 60_000);
@@ -226,12 +230,20 @@
         } else {
             document.getElementById('arrival_in').textContent = `in ${minutes_until_arrival} min`;
         }
-        const arrival_start = new Date(forecast_low.find(p => p[1] >= 0.75)[0]).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/[\sA-Z]+/g, '');
-        const arrival_end = new Date(forecast_high.find(p => p[1] >= 0.75)[0]).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/[\sA-Z]+/g, '');
+        const arrival_start = new Date(forecast_low.find(p => p[1] >= 0.76)[0]).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/[\sA-Z]+/g, '');
+        const arrival_end = new Date(forecast_high.find(p => p[1] >= 0.76)[0]).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/[\sA-Z]+/g, '');
         document.getElementById('arrival_between').textContent = `From ${arrival_start} to ${arrival_end}`;
+
+        document.getElementById('graph_x1').textContent = new Date(graph_start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/[\sA-Z]+/g, '');
+        document.getElementById('graph_x2').textContent = new Date(graph_start + 15 * 60_000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/[\sA-Z]+/g, '');
+        document.getElementById('graph_x3').textContent = new Date(graph_start + 30 * 60_000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/[\sA-Z]+/g, '');
+        document.getElementById('graph_x4').textContent = new Date(graph_start + 45 * 60_000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/[\sA-Z]+/g, '');
+        document.getElementById('graph_x5').textContent = new Date(graph_start + 60 * 60_000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/[\sA-Z]+/g, '');
     }
 
     update()
+
+    setInterval(update, 20_000);
 </script>
 
 <style>
@@ -365,7 +377,7 @@
         <div id="graph-container" style="position: relative;">
             <div id="graph" style="position: absolute; top: 4rem; left: 3.7rem; bottom: 2rem; right: 2rem;">
                 <div
-                    style="font-size: 0.7rem; color: #cccccc; position: absolute; top: 30%; right: 100%; margin-right: 0.5rem; transform: translateY(-50%);">
+                    style="font-size: 0.7rem; color: #cccccc; position: absolute; top: 24%; right: 100%; margin-right: 0.5rem; transform: translateY(-50%);">
                     Tamarack</div>
                 <div
                     style="font-size: 0.7rem; color: #777777; position: absolute; top: 0%; right: 100%; margin-right: 0.5rem; transform: translateY(-50%);">
@@ -383,25 +395,25 @@
                     style="font-size: 0.7rem; color: #777777; position: absolute; top: 80%; right: 100%; margin-right: 0.5rem; transform: translateY(-50%);">
                     20%</div>
 
-                <div
+                <div id="graph_x1"
                     style="font-size: 0.7rem; color: #777777; position: absolute; top: 100%; left: 0%; margin-top: 0.2rem; transform: translateX(-50%);">
                     4:30</div>
-                <div
+                <div id="graph_x2"
                     style="font-size: 0.7rem; color: #777777; position: absolute; top: 100%; left: 25%; margin-top: 0.2rem; transform: translateX(-50%);">
                     4:45</div>
-                <div
+                <div id="graph_x3"
                     style="font-size: 0.7rem; color: #777777; position: absolute; top: 100%; left: 50%; margin-top: 0.2rem; transform: translateX(-50%);">
                     5:00</div>
-                <div
+                <div id="graph_x4"
                     style="font-size: 0.7rem; color: #777777; position: absolute; top: 100%; left: 75%; margin-top: 0.2rem; transform: translateX(-50%);">
                     5:15</div>
-                <div
+                <div id="graph_x5"
                     style="font-size: 0.7rem; color: #777777; position: absolute; top: 100%; left: 100%; margin-top: 0.2rem; transform: translateX(-50%);">
                     5:30</div>
 
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="fill: none; width: 100%; height: 100%">
                     <!-- X axis lines -->
-                    <path d="M0 30 L100 30" style="stroke: #949494; stroke-width: 0.2;"></path>
+                    <path d="M0 24 L100 24" style="stroke: #949494; stroke-width: 0.2;"></path>
 
                     <path d="M0 100 L100 100" style="stroke: #474747; stroke-width: 0.2;"></path>
                     <path d="M0 80 L100 80" style="stroke: #474747; stroke-width: 0.2;"></path>
